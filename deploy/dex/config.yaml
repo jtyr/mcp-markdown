@@ -1,0 +1,37 @@
+# Dex configuration for local testing only. Never use it in production.
+issuer: http://localhost:5556/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+  # Allows getting a token with curl (password grant) for scripted tests.
+  passwordConnector: local
+
+enablePasswordDB: true
+
+staticPasswords:
+  # Password: password
+  - email: admin@example.com
+    hash: $2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W
+    username: admin
+    userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+
+# The redirect URIs must match the callback port configured in the coding
+# agents (see README.md).
+staticClients:
+  - id: claude-code
+    name: Claude Code
+    public: true
+    redirectURIs:
+      - http://localhost:33418/callback
+
+  - id: opencode
+    name: OpenCode
+    public: true
+    redirectURIs:
+      - http://127.0.0.1:19876/callback
