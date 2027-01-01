@@ -1,0 +1,91 @@
+version: "3"
+
+dotenv:
+  - .env
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  IMAGE: '{{ .IMAGE | default "mcp-markdown:local" }}'
+  RULES_DIR: '{{ .RULES_DIR | default "./examples/rules" }}'
+  COMMANDS_DIR: '{{ .COMMANDS_DIR | default "./examples/commands" }}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the binary
+    cmds:
+      - go build -trimpath -ldflags="-X main.version={{ .VERSION }}" -o bin/mcp-markdown ./cmd/mcp-markdown
+
+  test:
+    desc: Run the tests
+    cmds:
+      - go test -race ./...
+
+  lint:
+    desc: Run the linters
+    cmds:
+      - golangci-lint run ./...
+
+  pre-commit:
+    desc: Run all pre-commit hooks on all files
+    cmds:
+      - pre-commit run --all-files
+
+  run:
+    desc: Run the server locally without authentication
+    cmds:
+      - go run ./cmd/mcp-markdown --rules-dir={{ .RULES_DIR }} --commands-dir={{ .COMMANDS_DIR }} --log-format=text {{ .CLI_ARGS }}
+
+  build:image:
+    desc: Build the Docker image
+    cmds:
+      - docker build --build-arg VERSION={{ .VERSION }} --tag {{ .IMAGE }} .
+
+  up:
+    desc: Run the container without authentication
+    env:
+      RULES_DIR: "{{ .RULES_DIR }}"
+      COMMANDS_DIR: "{{ .COMMANDS_DIR }}"
+      AUTH: none
+    cmds:
+      - docker compose up --build --detach mcp-markdown
+
+  up:token:
+    desc: Run the container with the static token authentication
+    env:
+      RULES_DIR: "{{ .RULES_DIR }}"
+      COMMANDS_DIR: "{{ .COMMANDS_DIR }}"
+      AUTH: token
+      AUTH_TOKEN: '{{ .AUTH_TOKEN | default "local-token" }}'
+    cmds:
+      - docker compose up --build --detach mcp-markdown
+
+  up:oidc:
+    desc: Run the container with the OIDC authentication and a local Dex
+    env:
+      RULES_DIR: "{{ .RULES_DIR }}"
+      COMMANDS_DIR: "{{ .COMMANDS_DIR }}"
+      AUTH: oidc
+    cmds:
+      - docker compose --profile oidc up --build --detach
+
+  logs:
+    desc: Follow the logs of the containers
+    cmds:
+      - docker compose --profile oidc logs --follow
+
+  down:
+    desc: Stop the containers
+    cmds:
+      - docker compose --profile oidc down
+
+  clean:
+    desc: Remove the build artifacts
+    cmds:
+      - rm --recursive --force bin

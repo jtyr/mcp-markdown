@@ -1,0 +1,37 @@
+# Local testing environment. Both services use the host network so the OIDC
+# issuer URL (http://localhost:5556/dex) is the same for the browser, the
+# coding agent and the MCP server.
+services:
+  mcp-markdown:
+    build:
+      context: .
+      args:
+        VERSION: local
+    image: mcp-markdown:local
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MCP_MARKDOWN_NAME: ${MCP_NAME:-markdown}
+      MCP_MARKDOWN_LISTEN: :${MCP_PORT:-8080}
+      MCP_MARKDOWN_LOG_FORMAT: text
+      MCP_MARKDOWN_LOG_LEVEL: ${LOG_LEVEL:-info}
+      MCP_MARKDOWN_AUTH: ${AUTH:-none}
+      MCP_MARKDOWN_AUTH_TOKEN: ${AUTH_TOKEN:-}
+      MCP_MARKDOWN_PUBLIC_URL: http://localhost:${MCP_PORT:-8080}/mcp
+      MCP_MARKDOWN_OIDC_ISSUER: http://localhost:5556/dex
+      MCP_MARKDOWN_OIDC_AUDIENCES: claude-code,opencode
+    volumes:
+      - ${RULES_DIR:-./examples/rules}:/rules:ro
+      - ${COMMANDS_DIR:-./examples/commands}:/commands:ro
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1
+    profiles:
+      - oidc
+    network_mode: host
+    command:
+      - dex
+      - serve
+      - /etc/dex/config.yaml
+    volumes:
+      - ./deploy/dex/config.yaml:/etc/dex/config.yaml:ro
